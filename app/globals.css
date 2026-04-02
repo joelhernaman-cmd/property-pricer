@@ -1,0 +1,160 @@
+@import "tailwindcss";
+
+:root {
+  --background: #071019;
+  --background-deep: #040810;
+  --foreground: #f4f7fb;
+  --card: rgba(13, 22, 33, 0.82);
+  --card-strong: rgba(18, 29, 43, 0.94);
+  --card-foreground: #f4f7fb;
+  --muted: rgba(255, 255, 255, 0.06);
+  --muted-foreground: #90a3bf;
+  --border: rgba(138, 159, 187, 0.18);
+  --border-strong: rgba(138, 159, 187, 0.28);
+  --input: rgba(255, 255, 255, 0.06);
+  --ring: #62d6ff;
+  --primary: #62d6ff;
+  --primary-foreground: #031018;
+  --accent: #182636;
+  --accent-foreground: #f4f7fb;
+  --success: #34c27a;
+  --warning: #f4b35a;
+  --danger: #ff7272;
+  --shadow-xl: 0 30px 80px rgba(0, 0, 0, 0.42);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  color-scheme: dark;
+  scroll-behavior: smooth;
+}
+
+body {
+  min-height: 100vh;
+  margin: 0;
+  background:
+    radial-gradient(circle at top, rgba(98, 214, 255, 0.14), transparent 26%),
+    radial-gradient(
+      circle at 20% 20%,
+      rgba(98, 214, 255, 0.08),
+      transparent 20%
+    ),
+    linear-gradient(180deg, var(--background) 0%, var(--background-deep) 100%);
+  color: var(--foreground);
+  font-family: var(--font-sans), "Segoe UI", sans-serif;
+  text-rendering: optimizeLegibility;
+}
+
+a {
+  color: inherit;
+  text-decoration: none;
+}
+
+button,
+input,
+textarea,
+select {
+  font: inherit;
+}
+
+button {
+  cursor: pointer;
+}
+
+::selection {
+  background: rgba(98, 214, 255, 0.24);
+  color: var(--foreground);
+}
+
+.font-display {
+  font-family: var(--font-display), var(--font-sans), sans-serif;
+}
+
+.ambient-shell {
+  position: relative;
+}
+
+.ambient-shell::before {
+  position: absolute;
+  inset: 0;
+  background-image:
+    linear-gradient(rgba(255, 255, 255, 0.02) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.02) 1px, transparent 1px);
+  background-position: center;
+  background-size: 28px 28px;
+  content: "";
+  mask-image: linear-gradient(180deg, rgba(0, 0, 0, 0.65), transparent 92%);
+  opacity: 0.4;
+  pointer-events: none;
+}
+
+.surface-card {
+  border: 1px solid var(--border);
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.015), transparent 46%),
+    var(--card);
+  box-shadow: var(--shadow-xl);
+  backdrop-filter: blur(18px);
+}
+
+.surface-card-strong {
+  border: 1px solid var(--border-strong);
+  background:
+    linear-gradient(180deg, rgba(98, 214, 255, 0.05), transparent 42%),
+    var(--card-strong);
+  box-shadow: var(--shadow-xl);
+  backdrop-filter: blur(22px);
+}
+
+.surface-card-interactive {
+  transition:
+    transform 180ms ease,
+    border-color 180ms ease,
+    background-color 180ms ease,
+    box-shadow 180ms ease;
+}
+
+.surface-card-interactive:hover {
+  transform: translateY(-2px);
+  border-color: rgba(98, 214, 255, 0.28);
+}
+
+.focus-ring {
+  outline: none;
+  transition:
+    box-shadow 160ms ease,
+    border-color 160ms ease;
+}
+
+.focus-ring:focus-visible {
+  border-color: rgba(98, 214, 255, 0.45);
+  box-shadow: 0 0 0 4px rgba(98, 214, 255, 0.14);
+}
+
+.skeleton-shimmer {
+  position: relative;
+  overflow: hidden;
+}
+
+.skeleton-shimmer::after {
+  position: absolute;
+  inset: 0;
+  transform: translateX(-100%);
+  animation: skeleton-shimmer 1.6s ease-in-out infinite;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    rgba(255, 255, 255, 0.08),
+    transparent
+  );
+  content: "";
+}
+
+@keyframes skeleton-shimmer {
+  to {
+    transform: translateX(100%);
+  }
+}

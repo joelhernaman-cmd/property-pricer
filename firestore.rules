@@ -1,0 +1,127 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isNumber(value) {
+      return value is int || value is float;
+    }
+
+    function propertyDocument(propertyId) {
+      return get(/databases/$(database)/documents/properties/$(propertyId));
+    }
+
+    function weekDocument(weekId) {
+      return get(/databases/$(database)/documents/weeks/$(weekId));
+    }
+
+    function isValidGuessData(data) {
+      return data.keys().hasOnly([
+        'userId',
+        'propertyId',
+        'weekId',
+        'bestGuess',
+        'lowGuess',
+        'highGuess',
+        'note',
+        'submittedAt',
+        'updatedAt',
+        'finalLockedAt',
+      ]) &&
+        data.userId is string &&
+        data.propertyId is string &&
+        data.weekId is string &&
+        isNumber(data.bestGuess) &&
+        isNumber(data.lowGuess) &&
+        isNumber(data.highGuess) &&
+        data.bestGuess > 0 &&
+        data.lowGuess > 0 &&
+        data.highGuess > 0 &&
+        data.lowGuess <= data.bestGuess &&
+        data.bestGuess <= data.highGuess &&
+        (data.note == null || (data.note is string && data.note.size() <= 120)) &&
+        data.submittedAt is timestamp &&
+        data.updatedAt is timestamp &&
+        data.finalLockedAt == null;
+    }
+
+    function isEditableGuessWindow(data) {
+      let property = propertyDocument(data.propertyId);
+      let week = weekDocument(data.weekId);
+
+      return property.exists() &&
+        week.exists() &&
+        property.data.weekId == data.weekId &&
+        property.data.publishedAt != null &&
+        property.data.status == 'open' &&
+        request.time >= week.data.opensAt &&
+        request.time < week.data.locksAt;
+    }
+
+    match /weeks/{weekId} {
+      allow read: if isAuthenticated();
+      allow write: if false;
+    }
+
+    match /properties/{propertyId} {
+      allow read: if isAuthenticated();
+      allow write: if false;
+    }
+
+    match /guesses/{guessId} {
+      allow read: if isAuthenticated() && resource.data.userId == request.auth.uid;
+      allow create: if isAuthenticated() &&
+        request.resource.data.userId == request.auth.uid &&
+        isValidGuessData(request.resource.data) &&
+        isEditableGuessWindow(request.resource.data);
+      allow update: if isAuthenticated() &&
+        resource.data.userId == request.auth.uid &&
+        request.resource.data.userId == resource.data.userId &&
+        request.resource.data.propertyId == resource.data.propertyId &&
+        request.resource.data.weekId == resource.data.weekId &&
+        request.resource.data.submittedAt == resource.data.submittedAt &&
+        request.resource.data.finalLockedAt == resource.data.finalLockedAt &&
+        isValidGuessData(request.resource.data) &&
+        isEditableGuessWindow(resource.data);
+      allow delete: if false;
+    }
+
+    match /resultsWeekly/{weekId}/entries/{userId} {
+      allow read: if isAuthenticated();
+      allow write: if false;
+    }
+
+    match /resultsActual/{documentId}/entries/{userId} {
+      allow read: if isAuthenticated();
+      allow write: if false;
+    }
+
+    match /resultsSeason/{documentId}/entries/{userId} {
+      allow read: if isAuthenticated();
+      allow write: if false;
+    }
+
+    match /activity/{activityId} {
+      allow read: if isAuthenticated();
+      allow write: if false;
+    }
+
+    match /analyticsEvents/{eventId} {
+      allow read, write: if false;
+    }
+
+    match /userAllowlist/{entryId} {
+      allow read, write: if false;
+    }
+
+    match /users/{userId} {
+      allow read, write: if false;
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

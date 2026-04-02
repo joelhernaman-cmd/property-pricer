@@ -1,0 +1,14 @@
+.DS_Store
+.env
+.env.local
+.env.production.local
+.env.test.local
+.next
+coverage
+dist
+functions/lib
+node_modules
+out
+.firebase
+.vercel
+firebase-debug.log

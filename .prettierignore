@@ -1,0 +1,8 @@
+.next
+coverage
+dist
+functions/lib
+CODEX_TASKS.md
+IMPLEMENTATION_PLAN.md
+node_modules
+package-lock.json
