@@ -237,7 +237,7 @@ This repo includes:
 
 - `firebase.json` for Firestore rules, indexes, Functions, and emulator config
 - `.firebaserc` pointing at the current Firebase project
-- `apphosting.yaml` for Firebase App Hosting runtime and secret-based env mapping
+- `apphosting.yaml` for Firebase App Hosting runtime and env mapping
 - a root local Firebase CLI dependency and deploy scripts in `package.json`
 - a deployment validator at `scripts/check-deployment.ts`
 
@@ -303,7 +303,7 @@ npm run deploy:hosting -- --backend=your-backend-id --branch=main
 npm run deploy:firebase
 ```
 
-`apphosting.yaml` expects Firebase App Hosting secrets with the same names as the environment variables listed in `.env.example`.
+`apphosting.yaml` now treats the public `NEXT_PUBLIC_*` Firebase web config as plain environment values, not secrets. Only the server-side admin/auth values still need secrets.
 
 ## Manual deployment tasks you still need to do
 
@@ -311,6 +311,14 @@ These steps cannot be fully automated from this repo:
 
 1. Log into Firebase CLI with a Google account that has access to the Firebase project.
 2. In Firebase App Hosting, create the backend and connect the correct GitHub repository.
-3. In Firebase App Hosting or Google Cloud Secret Manager, create the secrets referenced in `apphosting.yaml`.
+3. In Firebase App Hosting or Google Cloud Secret Manager, create only the server-side secrets still referenced in `apphosting.yaml`:
+   - `FIREBASE_ADMIN_PROJECT_ID`
+   - `FIREBASE_ADMIN_CLIENT_EMAIL`
+   - `FIREBASE_ADMIN_PRIVATE_KEY`
+   - `FIREBASE_STORAGE_BUCKET`
+   - `AUTH_SESSION_COOKIE_NAME`
+   - `AUTH_SESSION_MAX_AGE_DAYS`
+   - `AUTH_ADMIN_EMAILS`
+   - `AUTH_PLAYER_EMAILS`
 4. If billing is required for your chosen App Hosting setup, enable billing on the Firebase project.
 5. If you want a custom domain, add and verify it in Firebase App Hosting after the backend exists.
