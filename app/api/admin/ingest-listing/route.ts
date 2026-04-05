@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/features/auth/auth-service";
-import { ingestListingFromUrl } from "@/features/properties/property-parser";
+import { ingestListingFromUrl } from "@/features/properties/property-ingestion-service";
 
 export const runtime = "nodejs";
 

@@ -71,6 +71,7 @@ function main() {
   const functionsPackageJson = readJsonFile<PackageJsonFile>(
     functionsPackageJsonPath,
   );
+  const appHostingContents = readFileSync(appHostingPath, "utf8");
 
   assert(
     firebaseJson.firestore?.rules === "firestore.rules",
@@ -122,6 +123,20 @@ function main() {
   JSON.parse(readFileSync(firestoreIndexesPath, "utf8"));
   readFileSync(firestoreRulesPath, "utf8");
   logPass("Firestore rules and indexes files are present and parse cleanly.");
+
+  const requiredAppHostingVariables = [
+    "PROPERTY_INGESTION_PROVIDER",
+    "PROPERTY_INGESTION_FIRECRAWL_TIMEOUT_MS",
+    "FIRECRAWL_API_KEY",
+  ] as const;
+
+  for (const variableName of requiredAppHostingVariables) {
+    assert(
+      appHostingContents.includes(`variable: ${variableName}`),
+      `apphosting.yaml is missing the ${variableName} environment mapping.`,
+    );
+  }
+  logPass("App Hosting env mappings include the ingestion provider settings.");
 
   assert(
     functionsPackageJson.main === "lib/index.js",

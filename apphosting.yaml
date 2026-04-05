@@ -78,3 +78,15 @@ env:
     secret: AUTH_PLAYER_EMAILS
     availability:
       - RUNTIME
+  - variable: PROPERTY_INGESTION_PROVIDER
+    value: "direct,firecrawl"
+    availability:
+      - RUNTIME
+  - variable: PROPERTY_INGESTION_FIRECRAWL_TIMEOUT_MS
+    value: "20000"
+    availability:
+      - RUNTIME
+  - variable: FIRECRAWL_API_KEY
+    secret: FIRECRAWL_API_KEY
+    availability:
+      - RUNTIME

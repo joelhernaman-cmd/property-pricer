@@ -44,6 +44,8 @@ const ADDRESS_PATTERN =
   /^\s*(.+?),\s*([^,]+?)(?:,\s*|\s+)(WA|NSW|VIC|QLD|SA|TAS|ACT|NT)\s+(\d{4})/i;
 const PARSER_USER_AGENT =
   "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/136.0.0.0 Safari/537.36";
+const REAL_ESTATE_SLUG_PATTERN =
+  /^\/property-([a-z-]+)-([a-z]{2,3})-([a-z0-9+-]+)-(\d+)(?:[/?#]|$)/i;
 
 function decodeHtmlEntities(value: string) {
   return value
@@ -78,7 +80,17 @@ function cleanOptionalText(value: string | null | undefined) {
   return cleaned.length > 0 ? cleaned : null;
 }
 
-function parseAbsoluteUrl(value: string | null | undefined) {
+function toTitleCaseWords(value: string) {
+  return value.replace(/\b([a-z])/g, (match) => match.toUpperCase());
+}
+
+function humanizeSlugSegment(value: string) {
+  return toTitleCaseWords(
+    cleanText(value.replace(/[+-]+/g, " ").replace(/-/g, " ").toLowerCase()),
+  );
+}
+
+export function normalizeListingSourceUrl(value: string | null | undefined) {
   const cleaned = cleanText(value);
 
   if (cleaned.length === 0) {
@@ -264,6 +276,31 @@ function createEmptyDraft(sourceUrl: string): AdminPropertyDraft {
   };
 }
 
+function inferParseStatusFromAvailableFields(draft: AdminPropertyDraft) {
+  const signalCount = [
+    draft.title.length > 0,
+    draft.addressLine.length > 0,
+    draft.suburb.length > 0,
+    draft.heroImageUrl !== null,
+    draft.listingText !== null,
+    draft.beds !== null,
+    draft.baths !== null,
+    draft.galleryImageUrls.length > 0,
+    draft.propertyType !== null,
+    draft.postcode.length > 0,
+  ].filter(Boolean).length;
+
+  if (signalCount >= 5) {
+    return "success" as const;
+  }
+
+  if (signalCount >= 2) {
+    return "partial" as const;
+  }
+
+  return "failed" as const;
+}
+
 function extractAddressParts(candidate: string | null) {
   const cleaned = cleanText(candidate);
 
@@ -366,7 +403,7 @@ function normalizeGalleryImages(images: Array<string | null | undefined>) {
   return Array.from(
     new Set(
       images
-        .map(parseAbsoluteUrl)
+        .map(normalizeListingSourceUrl)
         .filter((value): value is string => value !== null),
     ),
   ).slice(0, 12);
@@ -431,29 +468,70 @@ function resolveParseStatus(draft: AdminPropertyDraft, fetchWorked: boolean) {
     return "failed" as const;
   }
 
-  const signalCount = [
-    draft.title.length > 0,
-    draft.addressLine.length > 0,
-    draft.suburb.length > 0,
-    draft.heroImageUrl !== null,
-    draft.listingText !== null,
-    draft.beds !== null,
-    draft.baths !== null,
-    draft.galleryImageUrls.length > 0,
-  ].filter(Boolean).length;
-
-  if (signalCount >= 5) {
-    return "success" as const;
-  }
-
-  if (signalCount >= 2) {
-    return "partial" as const;
-  }
-
-  return "failed" as const;
+  return inferParseStatusFromAvailableFields(draft);
 }
 
-function parseListingHtml(sourceUrl: string, html: string) {
+export function buildUrlFallbackDraft(sourceUrl: string, reason: string) {
+  const draft = createEmptyDraft(sourceUrl);
+
+  try {
+    const parsedUrl = new URL(sourceUrl);
+    const pathname = parsedUrl.pathname;
+
+    if (draft.sourceSite === "realestate") {
+      const match = REAL_ESTATE_SLUG_PATTERN.exec(pathname);
+
+      if (match) {
+        const propertyType = humanizeSlugSegment(match[1] ?? "");
+        const state = cleanText(match[2] ?? "").toUpperCase();
+        const suburb = humanizeSlugSegment(match[3] ?? "");
+
+        draft.propertyType = propertyType.length > 0 ? propertyType : null;
+        draft.suburb = suburb;
+        draft.state = state || "WA";
+        draft.title =
+          propertyType.length > 0 && suburb.length > 0
+            ? `${propertyType} in ${suburb}, ${draft.state}`
+            : suburb.length > 0
+              ? `${suburb}, ${draft.state}`
+              : draft.title;
+        draft.listingText = [
+          propertyType.length > 0 ? propertyType : null,
+          suburb.length > 0 ? suburb : null,
+          draft.state.length > 0 ? draft.state : null,
+        ]
+          .filter((value): value is string => value !== null)
+          .join(" ");
+      }
+    }
+  } catch {
+    // Ignore URL parsing failures and keep the fallback resilient.
+  }
+
+  draft.parseStatus = inferParseStatusFromAvailableFields(draft);
+  draft.warnings.push(reason);
+
+  if (draft.parseStatus !== "failed") {
+    draft.warnings.push(
+      "The listing site blocked automated scraping, so the draft was partially filled from the URL only. Review all fields before publishing.",
+    );
+  }
+
+  return draft;
+}
+
+export function isBlockedListingHtml(html: string) {
+  const normalizedHtml = html.toLowerCase();
+
+  return (
+    normalizedHtml.includes("window.kpsdk") ||
+    normalizedHtml.includes("access denied") ||
+    normalizedHtml.includes("too many requests") ||
+    normalizedHtml.includes("errors.edgesuite.net")
+  );
+}
+
+export function parseListingHtml(sourceUrl: string, html: string) {
   const draft = createEmptyDraft(sourceUrl);
   const metaTags = extractMetaTags(html);
   const titleTag = extractTitleTag(html);
@@ -606,7 +684,7 @@ function parseListingHtml(sourceUrl: string, html: string) {
 }
 
 export async function ingestListingFromUrl(sourceUrl: string) {
-  const normalizedUrl = parseAbsoluteUrl(sourceUrl);
+  const normalizedUrl = normalizeListingSourceUrl(sourceUrl);
 
   if (!normalizedUrl) {
     return {
@@ -616,8 +694,6 @@ export async function ingestListingFromUrl(sourceUrl: string) {
       },
     };
   }
-
-  const emptyDraft = createEmptyDraft(normalizedUrl);
 
   try {
     const response = await fetch(normalizedUrl, {
@@ -631,16 +707,24 @@ export async function ingestListingFromUrl(sourceUrl: string) {
 
     if (!response.ok) {
       return {
-        draft: {
-          ...emptyDraft,
-          warnings: [
-            `The listing page responded with ${response.status}. Fill the draft manually and publish anyway if needed.`,
-          ],
-        },
+        draft: buildUrlFallbackDraft(
+          normalizedUrl,
+          `The listing page responded with ${response.status}.`,
+        ),
       };
     }
 
     const html = await response.text();
+
+    if (isBlockedListingHtml(html)) {
+      return {
+        draft: buildUrlFallbackDraft(
+          normalizedUrl,
+          "The listing site blocked automated access for this request.",
+        ),
+      };
+    }
+
     return {
       draft: parseListingHtml(normalizedUrl, html),
     };
@@ -651,12 +735,10 @@ export async function ingestListingFromUrl(sourceUrl: string) {
         : "The listing could not be fetched.";
 
     return {
-      draft: {
-        ...emptyDraft,
-        warnings: [
-          `${message} You can still complete the draft manually and publish it.`,
-        ],
-      },
+      draft: buildUrlFallbackDraft(
+        normalizedUrl,
+        `${message} You can still complete the draft manually and publish it.`,
+      ),
     };
   }
 }

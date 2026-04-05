@@ -3,6 +3,7 @@
 import { AlertTriangle, CheckCircle2, Link2, LoaderCircle } from "lucide-react";
 import { type FormEvent, useState } from "react";
 import { PropertyDraftForm } from "@/components/admin/property-draft-form";
+import type { ListingIngestionMetadata } from "@/features/properties/ingestion/types";
 import type {
   AdminPropertyDraft,
   IngestionParseStatus,
@@ -22,7 +23,17 @@ type IngestUrlFormProps = {
 
 type IngestResponse = {
   draft?: AdminPropertyDraft;
+  metadata?: ListingIngestionMetadata;
   error?: string;
+};
+
+const INGESTION_PROVIDER_LABELS: Record<
+  ListingIngestionMetadata["providerUsed"],
+  string
+> = {
+  "direct-fetch": "Direct fetch",
+  firecrawl: "Firecrawl backup",
+  "url-fallback": "URL fallback",
 };
 
 const PARSE_STATUS_STYLES: Record<
@@ -49,6 +60,9 @@ const PARSE_STATUS_STYLES: Record<
 export function IngestUrlForm({ defaultWeekId, weeks }: IngestUrlFormProps) {
   const [url, setUrl] = useState("");
   const [draft, setDraft] = useState<AdminPropertyDraft | null>(null);
+  const [metadata, setMetadata] = useState<ListingIngestionMetadata | null>(
+    null,
+  );
   const [draftVersion, setDraftVersion] = useState(0);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
@@ -80,6 +94,7 @@ export function IngestUrlForm({ defaultWeekId, weeks }: IngestUrlFormProps) {
       }
 
       setDraft(data.draft);
+      setMetadata(data.metadata ?? null);
       setDraftVersion((currentValue) => currentValue + 1);
     } catch {
       setErrorMessage("Unable to fetch that listing right now.");
@@ -168,6 +183,11 @@ export function IngestUrlForm({ defaultWeekId, weeks }: IngestUrlFormProps) {
                   <span className="rounded-full border border-white/10 bg-white/5 px-3 py-1.5 text-[11px] font-semibold tracking-[0.18em] text-slate-300 uppercase">
                     {draft.sourceSite}
                   </span>
+                  {metadata ? (
+                    <span className="rounded-full border border-sky-300/20 bg-sky-300/10 px-3 py-1.5 text-[11px] font-semibold tracking-[0.18em] text-sky-100 uppercase">
+                      {INGESTION_PROVIDER_LABELS[metadata.providerUsed]}
+                    </span>
+                  ) : null}
                 </div>
                 <div>
                   <h3 className="font-display text-xl font-semibold tracking-tight text-white sm:text-2xl">
@@ -177,6 +197,18 @@ export function IngestUrlForm({ defaultWeekId, weeks }: IngestUrlFormProps) {
                     Review the warnings, adjust anything the parser missed, then
                     publish the listing into the correct week.
                   </p>
+                  {metadata && metadata.attemptedProviders.length > 0 ? (
+                    <p className="mt-2 text-xs leading-5 text-slate-400">
+                      Tried{" "}
+                      {metadata.attemptedProviders
+                        .map(
+                          (attempt) =>
+                            INGESTION_PROVIDER_LABELS[attempt.provider],
+                        )
+                        .join(", ")}
+                      .
+                    </p>
+                  ) : null}
                 </div>
               </div>
 
@@ -216,6 +248,7 @@ export function IngestUrlForm({ defaultWeekId, weeks }: IngestUrlFormProps) {
             onSubmitted={(result) => {
               setSuccessMessage(result.message);
               setDraft(null);
+              setMetadata(null);
               setUrl("");
             }}
             submitEndpoint="/api/admin/properties/publish"

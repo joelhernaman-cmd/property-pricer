@@ -7,7 +7,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint .",
-    "test:unit": "tsx --test tests/unit/perth-time.test.ts tests/unit/scoring.test.ts tests/unit/qualification.test.ts tests/unit/tie-breakers.test.ts tests/unit/week-selectors.test.ts",
+    "test:unit": "tsx --test tests/unit/perth-time.test.ts tests/unit/property-ingestion.test.ts tests/unit/scoring.test.ts tests/unit/qualification.test.ts tests/unit/tie-breakers.test.ts tests/unit/week-selectors.test.ts",
     "test:integration": "tsx --test tests/integration/guess-flow.test.ts tests/integration/weekly-reveal.test.ts tests/integration/sold-results.test.ts",
     "typecheck": "tsc --noEmit",
     "format": "prettier --write .",

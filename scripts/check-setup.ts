@@ -21,6 +21,13 @@ function parseEmailList(value: string | undefined) {
     .filter((entry) => entry.length > 0);
 }
 
+function parseIngestionProviders(value: string | undefined) {
+  return (value ?? "")
+    .split(",")
+    .map((entry) => entry.trim().toLowerCase())
+    .filter((entry) => entry.length > 0);
+}
+
 function logPass(message: string) {
   console.log(`[pass] ${message}`);
 }
@@ -107,6 +114,20 @@ async function main() {
     logInfo(
       `Weeks collection is seeded with ${weeksSnapshot.size} weeks, but no week is marked active yet.`,
     );
+  }
+
+  const ingestionProviders = parseIngestionProviders(
+    process.env.PROPERTY_INGESTION_PROVIDER,
+  );
+
+  if (ingestionProviders.includes("firecrawl")) {
+    if ((process.env.FIRECRAWL_API_KEY ?? "").trim().length > 0) {
+      logPass("Firecrawl backup ingestion is configured.");
+    } else {
+      logInfo(
+        "Firecrawl backup ingestion is enabled in PROPERTY_INGESTION_PROVIDER, but FIRECRAWL_API_KEY is not set locally.",
+      );
+    }
   }
 
   logPass("Local setup check completed successfully.");
